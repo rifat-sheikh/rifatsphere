@@ -23,6 +23,21 @@ try{cart=JSON.parse(localStorage.getItem("rs_cart")||"{}");products=JSON.parse(l
 const itemsEl=document.getElementById("orderItems");
 function render(){let keys=Object.keys(cart).filter(k=>cart[k]>0);let count=keys.reduce((s,k)=>s+cart[k],0);let subtotal=keys.reduce((s,k)=>{let p=products.find(x=>x[0]===Number(k));return s+(p?p[2]*cart[k]:0)},0);document.getElementById("itemCount").textContent=count+" item"+(count===1?"":"s");document.getElementById("shipItems").textContent=count;document.getElementById("subtotal").textContent=money(subtotal);document.getElementById("grandTotal").textContent=money(subtotal+(count?100:0));itemsEl.innerHTML=keys.length?keys.map(k=>{let p=products.find(x=>x[0]===Number(k));if(!p)return "";return '<div class="product"><div class="emoji">'+p[5]+'</div><div><div class="pname">'+p[1]+'</div><div class="pmeta">'+money(p[2])+' · '+p[3]+'</div></div><div><div class="pprice">'+money(p[2]*cart[k])+'</div><div class="qty"><button type="button" data-q="'+k+'" data-d="-1">−</button><b>'+cart[k]+'</b><button type="button" data-q="'+k+'" data-d="1">＋</button></div><button type="button" class="remove" data-r="'+k+'">Remove</button></div></div>'}).join(""):'<div class="empty">Your cart is empty. <a href="index.html">Go back to shop</a>.</div>';document.querySelector(".place").disabled=!keys.length;document.querySelector(".place").style.opacity=keys.length?1:.5;localStorage.setItem("rs_cart",JSON.stringify(cart))}
 itemsEl.addEventListener("click",e=>{let q=e.target.closest("[data-q]"),r=e.target.closest("[data-r]");if(q){let k=q.dataset.q;cart[k]=Math.max(0,(cart[k]||0)+Number(q.dataset.d));if(!cart[k])delete cart[k]}if(r)delete cart[r.dataset.r];render()});
-document.getElementById("orderForm").addEventListener("submit",e=>{e.preventDefault();if(!e.target.reportValidity())return;document.getElementById("notice").classList.add("show");document.getElementById("notice").scrollIntoView({behavior:"smooth",block:"nearest"})});
+const ORDER_API_URL="PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE";
+document.getElementById("orderForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
+ const keys=Object.keys(cart).filter(k=>cart[k]>0);if(!keys.length){alert("Your cart is empty.");return}
+ if(ORDER_API_URL.startsWith("PASTE_")){showNotice("Database connection is not configured yet. Complete the Google Sheets setup and paste your Web App URL into checkout.html.");return}
+ const button=document.querySelector(".place");button.disabled=true;button.textContent="Submitting order…";
+ const orderRef="RSA-"+Date.now().toString(36).toUpperCase();
+ const payload={orderId:orderRef,customer:{name:document.getElementById("fullName").value.trim(),phone:document.getElementById("phone").value.trim(),district:document.getElementById("district").value.trim(),address:document.getElementById("address").value.trim(),notes:document.getElementById("notes").value.trim()},paymentMethod:"Cash on Delivery",items:keys.map(k=>({id:Number(k),quantity:Number(cart[k])}))};
+ try{
+  await fetch(ORDER_API_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
+  localStorage.removeItem("rs_cart");cart={};render();
+  form.reset();showNotice("Thank you! Your order request was sent. Reference: "+orderRef+". We will contact you to confirm. Please check the Orders sheet to verify that the order was recorded.");
+  button.textContent="Order Submitted";
+ }catch(err){showNotice("We couldn't send your order. Please check your internet connection and try again. Your cart is still saved.");button.disabled=false;button.textContent="Place Order →"}
+});
+function showNotice(message){const n=document.getElementById("notice");n.innerHTML="<b>Order update</b><br>"+message;n.classList.add("show");n.scrollIntoView({behavior:"smooth",block:"nearest"})}
 render();
 </script></body></html>
