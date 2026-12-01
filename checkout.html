@@ -24,20 +24,63 @@ const itemsEl=document.getElementById("orderItems");
 function productIcon(value){if(value==="🫘")return "<svg class=\"lentil-svg\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M9 35h46l-5 14a8 8 0 0 1-8 6H22a8 8 0 0 1-8-6z\" fill=\"#d8e4cf\" stroke=\"#58734d\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M12 35c4-8 10-12 20-12s16 4 20 12\" fill=\"#b56c3e\" stroke=\"#80502f\" stroke-width=\"2.5\"/><ellipse cx=\"22\" cy=\"32\" rx=\"5\" ry=\"3.5\" fill=\"#d99a59\" transform=\"rotate(-25 22 32)\"/><ellipse cx=\"33\" cy=\"28\" rx=\"5\" ry=\"3.5\" fill=\"#e0ad6a\" transform=\"rotate(15 33 28)\"/><ellipse cx=\"43\" cy=\"33\" rx=\"5\" ry=\"3.5\" fill=\"#c78348\" transform=\"rotate(-15 43 33)\"/><path d=\"M18 43h28\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".55\" stroke-linecap=\"round\"/></svg>";if(value==="oil-bottle"||value==="🫗")return "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\" class=\"oil-svg\"><path d=\"M27 5h10v9l5 6v5l6 7v25a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V32l7-7v-5l4-6z\" fill=\"#6f8c45\" stroke=\"#405b2d\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M27 5h10v9H27z\" fill=\"#d7c18b\" stroke=\"#765f35\" stroke-width=\"2\"/><path d=\"M18 36h28v17H18z\" fill=\"#d7a93c\"/><path d=\"M24 40h16\" stroke=\"#fff0b8\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></svg>";return value==="🫙"?"<svg class=\"jar-svg\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M23 9h18v7l5 5v31a5 5 0 0 1-5 5H23a5 5 0 0 1-5-5V21l5-5z\" fill=\"#d8b66a\" stroke=\"#76552d\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M23 9h18v7H23z\" fill=\"#8b6335\" stroke=\"#76552d\" stroke-width=\"2.5\"/><path d=\"M19 28h26M19 43h26\" stroke=\"#fff1c8\" stroke-width=\"3\" opacity=\".9\"/><path d=\"M27 33c3-3 7-3 10 0\" fill=\"none\" stroke=\"#fff1c8\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>":value}
 function render(){let keys=Object.keys(cart).filter(k=>cart[k]>0);let count=keys.reduce((s,k)=>s+cart[k],0);let subtotal=keys.reduce((s,k)=>{let p=products.find(x=>x[0]===Number(k));return s+(p?p[2]*cart[k]:0)},0);document.getElementById("itemCount").textContent=count+" item"+(count===1?"":"s");document.getElementById("shipItems").textContent=count;document.getElementById("subtotal").textContent=money(subtotal);document.getElementById("grandTotal").textContent=money(subtotal+(count?100:0));itemsEl.innerHTML=keys.length?keys.map(k=>{let p=products.find(x=>x[0]===Number(k));if(!p)return "";return '<div class="product"><div class="emoji">'+productIcon(p[5])+'</div><div><div class="pname">'+p[1]+'</div><div class="pmeta">'+money(p[2])+' · '+p[3]+'</div></div><div><div class="pprice">'+money(p[2]*cart[k])+'</div><div class="qty"><button type="button" data-q="'+k+'" data-d="-1">−</button><b>'+cart[k]+'</b><button type="button" data-q="'+k+'" data-d="1">＋</button></div><button type="button" class="remove" data-r="'+k+'">Remove</button></div></div>'}).join(""):'<div class="empty">Your cart is empty. <a href="index.html">Go back to shop</a>.</div>';document.querySelector(".place").disabled=!keys.length;document.querySelector(".place").style.opacity=keys.length?1:.5;localStorage.setItem("rs_cart",JSON.stringify(cart))}
 itemsEl.addEventListener("click",e=>{let q=e.target.closest("[data-q]"),r=e.target.closest("[data-r]");if(q){let k=q.dataset.q;cart[k]=Math.max(0,(cart[k]||0)+Number(q.dataset.d));if(!cart[k])delete cart[k]}if(r)delete cart[r.dataset.r];render()});
-const ORDER_API_URL="https://script.google.com/macros/s/AKfycbzNcZAOnNmL9Zqv-cc8ZcuDBR77DLg5ywKdNo21pjuPD4zPz2dpLCe1oA2zg1-0t1GRgA/exec";
+const ORDER_API_URL="https://script.google.com/macros/s/AKfycbxk2DKi_LwT_50ex4ualtmqoD3ofw9VtRHTmMyBNz5LvPXX3puq7CudcbC6gyPN7la4/exec";
 document.getElementById("orderForm").addEventListener("submit",async e=>{
- e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
- const keys=Object.keys(cart).filter(k=>cart[k]>0);if(!keys.length){alert("Your cart is empty.");return}
- if(ORDER_API_URL.startsWith("PASTE_")){showNotice("Database connection is not configured yet. Complete the Google Sheets setup and paste your Web App URL into checkout.html.");return}
- const button=document.querySelector(".place");button.disabled=true;button.textContent="Submitting order…";
+ e.preventDefault();
+ const form=e.currentTarget;
+ if(!form.reportValidity())return;
+ const keys=Object.keys(cart).filter(k=>cart[k]>0);
+ if(!keys.length){alert("Your cart is empty.");return}
+ const button=document.querySelector(".place");
+ button.disabled=true;
+ button.textContent="Submitting order…";
  const orderRef="RSA-"+Date.now().toString(36).toUpperCase();
- const payload={orderId:orderRef,customer:{name:document.getElementById("fullName").value.trim(),phone:document.getElementById("phone").value.trim(),district:document.getElementById("district").value.trim(),address:document.getElementById("address").value.trim(),notes:document.getElementById("notes").value.trim()},paymentMethod:"Cash on Delivery",items:keys.map(k=>({id:Number(k),quantity:Number(cart[k])}))};
+ const customerName=document.getElementById("fullName").value.trim();
+ const phone=document.getElementById("phone").value.trim();
+ const district=document.getElementById("district").value.trim();
+ const streetAddress=document.getElementById("address").value.trim();
+ const notes=document.getElementById("notes").value.trim();
+ const subtotal=keys.reduce((sum,k)=>{
+  const p=products.find(x=>x[0]===Number(k));
+  return sum+(p?p[2]*cart[k]:0);
+ },0);
+ const deliveryCharge=100;
+ const total=subtotal+deliveryCharge;
+ const productSummary=keys.map(k=>{
+  const p=products.find(x=>x[0]===Number(k));
+  return p?p[1]+" × "+cart[k]+" ("+money(p[2])+" each)":"Product ID "+k+" × "+cart[k];
+ }).join("; ");
+ const fullAddress=[district,streetAddress,notes?"Note: "+notes:""].filter(Boolean).join(", ");
+ // Match the fields expected by the Google Apps Script Code.gs.
+ const payload={
+  orderId:orderRef,
+  name:customerName,
+  phone:phone,
+  address:fullAddress,
+  products:productSummary,
+  total:total,
+  paymentMethod:"Cash on Delivery"
+ };
  try{
-  await fetch(ORDER_API_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
-  localStorage.removeItem("rs_cart");cart={};render();
-  form.reset();showNotice("Thank you! Your order request was sent. Reference: "+orderRef+". We will contact you to confirm. Please check the Orders sheet to verify that the order was recorded.");
+  // Apps Script web apps commonly require no-cors for a browser POST.
+  // The opaque response cannot confirm whether Apps Script appended the row.
+  await fetch(ORDER_API_URL,{
+   method:"POST",
+   mode:"no-cors",
+   headers:{"Content-Type":"text/plain;charset=utf-8"},
+   body:JSON.stringify(payload)
+  });
+  localStorage.removeItem("rs_cart");
+  cart={};
+  render();
+  form.reset();
+  showNotice("Your order request was sent. Reference: "+orderRef+". Please verify that it appears in the Google Sheets Orders tab. Our team will contact you to confirm the order.");
   button.textContent="Order Submitted";
- }catch(err){showNotice("We couldn't send your order. Please check your internet connection and try again. Your cart is still saved.");button.disabled=false;button.textContent="Place Order →"}
+ }catch(err){
+  showNotice("We couldn't send your order. Please check your internet connection and try again. Your cart is still saved.");
+  button.disabled=false;
+  button.textContent="Place Order →";
+ }
 });
 function showNotice(message){const n=document.getElementById("notice");n.innerHTML="<b>Order update</b><br>"+message;n.classList.add("show");n.scrollIntoView({behavior:"smooth",block:"nearest"})}
 render();
