@@ -46,7 +46,7 @@ function doPost(e) {
     const district = clean(customer.district, 80);
     const address = clean(customer.address, 300);
     const notes = clean(customer.notes, 500);
-    if (!name || !/^\+?88?01[3-9]\d{8}$/.test(phone.replace(/[\\s-]/g,"")) || !district || !address) {
+    if (!name || !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone.replace(/[\\s-]/g,"")) || !district || !address) {
       throw new Error("Please provide valid customer details and a Bangladesh mobile number.");
     }
     if (!Array.isArray(data.items) || data.items.length < 1 || data.items.length > 30) throw new Error("Invalid order items.");
